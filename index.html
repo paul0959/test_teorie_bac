@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evaluare Matematica - Bacalaureat</title>
+    
+    <!-- React & ReactDOM (UMD) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel pentru compilarea JSX direct în browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS pentru stilizare -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- HTML2Canvas (Export JPG Rezultat Elev) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <!-- HTML2PDF (Export PDF Rezultate Admin) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <!-- MathJax pentru formatare matematică -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['\\(', '\\)']] },
+            startup: { typeset: false } // Îl declanșăm manual în React
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <!-- FontAwesome pentru iconițe -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+    <div id="root" class="flex-grow flex flex-col"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Baza de date cu cele 30 de întrebări în format MathJax
+        // 15 întrebări Subiectul I
+        // 6 întrebări Subiectul II
+        // 9 întrebări Subiectul III
+        const quizQuestions = [
+            // Subiectul I (15 întrebări)
+            { q: "Formula termenului general în progresia aritmetică \\( (a_n)_{n \\ge 1} \\) este:", options: ["\\( a_n = a_1 + (n-1)r \\)", "\\( a_n = a_1 \\cdot q^{n-1} \\)", "\\( a_n = a_1 + n \\cdot r \\)"], correct: [0] },
+            { q: "Suma primilor \\( n \\) termeni ai unei progresii geometrice, pentru \\( q \\neq 1 \\), este:", options: ["\\( S_n = \\frac{n(a_1+a_n)}{2} \\)", "\\( S_n = b_1 \\frac{q^n - 1}{q - 1} \\)", "\\( S_n = b_1 \\cdot q^n \\)"], correct: [1] },
+            { q: "Proprietatea logaritmului bazei la o putere: \\( \\log_a x^n = \\)", options: ["\\( (\\log_a x)^n \\)", "\\( n \\cdot \\log_a x \\)", "\\( \\frac{1}{n} \\cdot \\log_a x \\)"], correct: [1] },
+            { q: "Formula de schimbare a bazei unui logaritm este: \\( \\log_a b = \\)", options: ["\\( \\frac{\\log_c b}{\\log_c a} \\)", "\\( \\log_b a \\)", "\\( \\log_c a \\cdot \\log_c b \\)"], correct: [0] },
+            { q: "Puterea cu exponent negativ are proprietatea: \\( a^{-n} = \\)", options: ["\\( -a^n \\)", "\\( \\frac{1}{a^n} \\)", "\\( a^{\\frac{1}{n}} \\)"], correct: [1] },
+            { q: "Modulul numărului complex \\( z = a + bi \\) este dat de formula:", options: ["\\( |z| = \\sqrt{a^2 + b^2} \\)", "\\( |z| = a^2 + b^2 \\)", "\\( |z| = a - bi \\)"], correct: [0] },
+            { q: "Conjugatul numărului complex \\( z = a + bi \\) se notează \\( \\bar{z} \\) și este egal cu:", options: ["\\( -a - bi \\)", "\\( a - bi \\)", "\\( b + ai \\)"], correct: [1] },
+            { q: "Suma rădăcinilor \\( S = x_1 + x_2 \\) ale ecuației \\( ax^2+bx+c=0 \\) (Relațiile lui Viete) este:", options: ["\\( -\\frac{b}{a} \\)", "\\( \\frac{c}{a} \\)", "\\( -\\frac{c}{a} \\)"], correct: [0] },
+            { q: "Vârful parabolei \\( V(x_V, y_V) \\) asociate funcției de gradul al doilea are coordonatele:", options: ["\\( V\\left(\\frac{b}{2a}, \\frac{\\Delta}{4a}\\right) \\)", "\\( V\\left(-\\frac{b}{2a}, -\\frac{\\Delta}{4a}\\right) \\)", "\\( V\\left(-\\frac{\\Delta}{4a}, -\\frac{b}{2a}\\right) \\)"], correct: [1] },
+            { q: "Formula fundamentală a trigonometriei este:", options: ["\\( \\sin^2 x - \\cos^2 x = 1 \\)", "\\( \\sin^2 x + \\cos^2 x = 1 \\)", "\\( \\sin x + \\cos x = 1 \\)"], correct: [1] },
+            { q: "Conform Teoremei Sinusurilor în triunghiul ABC, raportul \\( \\frac{a}{\\sin A} \\) este egal cu:", options: ["\\( R \\)", "\\( 2R \\)", "\\( 4R \\)"], correct: [1] },
+            { q: "Cosinusul unghiului dublu \\( \\cos 2x \\) este egal cu:", options: ["\\( 2\\sin x \\cos x \\)", "\\( \\cos^2 x - \\sin^2 x \\)", "\\( 1 + 2\\sin^2 x \\)"], correct: [1] },
+            { q: "Numărul aranjamentelor de \\( n \\) luate câte \\( k \\), adică \\( A_n^k \\), este:", options: ["\\( \\frac{n!}{(n-k)!} \\)", "\\( \\frac{n!}{k!(n-k)!} \\)", "\\( n! \\)"], correct: [0] },
+            { q: "Distanța dintre două puncte \\( A(x_A, y_A) \\) și \\( B(x_B, y_B) \\) se calculează cu:", options: ["\\( \\sqrt{(x_B - x_A)^2 + (y_B - y_A)^2} \\)", "\\( (x_B - x_A)^2 + (y_B - y_A)^2 \\)", "\\( |x_B - x_A| + |y_B - y_A| \\)"], correct: [0] },
+            { q: "Panta dreptei \\( d: ax + by + c = 0 \\) (unde \\( b \\neq 0 \\)) este egală cu:", options: ["\\( \\frac{a}{b} \\)", "\\( -\\frac{a}{b} \\)", "\\( -\\frac{b}{a} \\)"], correct: [1] },
+            
+            // Subiectul II (6 întrebări)
+            { q: "Proprietatea transpusei unui produs de matrice este:", options: ["\\( (AB)^t = A^t B^t \\)", "\\( (AB)^t = B^t A^t \\)", "\\( (AB)^t = A B^t \\)"], correct: [1] },
+            { q: "O matrice pătratică \\( A \\) este inversabilă dacă și numai dacă determinantul ei respectă condiția:", options: ["\\( \\det(A) = 0 \\)", "\\( \\det(A) \\neq 0 \\)", "\\( tr(A) = 0 \\)"], correct: [1] },
+            { q: "Un element \\( e \\in M \\) este neutru pentru legea \\( \\circ \\) dacă pentru orice \\( x \\in M \\):", options: ["\\( x \\circ e = e \\circ x = x \\)", "\\( x \\circ e = e \\circ x = e \\)", "\\( x \\circ e = x \\circ x = e \\)"], correct: [0] },
+            { q: "Conform Teoremei lui Bezout, polinomul \\( f \\) este divizibil cu \\( (X-a) \\) dacă:", options: ["\\( f(a) = 1 \\)", "\\( f(a) = 0 \\)", "\\( f(-a) = 0 \\)"], correct: [1] },
+            { q: "Suma rădăcinilor \\( x_1 + x_2 + x_3 \\) pentru un polinom de gradul 3 (Relațiile lui Viete) este:", options: ["\\( \\frac{c}{a} \\)", "\\( -\\frac{d}{a} \\)", "\\( -\\frac{b}{a} \\)"], correct: [2] },
+            { q: "Un sistem de ecuații liniare (tip Cramer) are soluție unică dacă determinantul sistemului \\( \\Delta \\) verifică:", options: ["\\( \\Delta > 0 \\)", "\\( \\Delta \\neq 0 \\)", "\\( \\Delta = 0 \\)"], correct: [1] },
+            
+            // Subiectul III (9 întrebări)
+            { q: "Derivata funcției putere \\( (x^n)' \\) este egală cu:", options: ["\\( n \\cdot x^{n-1} \\)", "\\( \\frac{x^{n+1}}{n+1} \\)", "\\( x^{n-1} \\)"], correct: [0] },
+            { q: "Regula de derivare a unui produs \\( (f \\cdot g)' \\) este:", options: ["\\( f' \\cdot g' \\)", "\\( f' \\cdot g - f \\cdot g' \\)", "\\( f' \\cdot g + f \\cdot g' \\)"], correct: [2] },
+            { q: "Panta tangentei la graficul funcției \\( f \\) în punctul de abscisă \\( x_0 \\) este egală cu:", options: ["\\( f(x_0) \\)", "\\( f'(x_0) \\)", "\\( \\lim_{x \\to x_0} f(x) \\)"], correct: [1] },
+            { q: "Dacă \\( f'(x) \\ge 0 \\) pentru orice \\( x \\in I \\), atunci funcția \\( f \\) pe intervalul \\( I \\) este:", options: ["Monoton crescătoare", "Monoton descrescătoare", "Strict convexă"], correct: [0] },
+            { q: "Ecuația asimptotei orizontale spre \\( +\\infty \\) este \\( y = m \\), unde \\( m \\) se calculează astfel:", options: ["\\( \\lim_{x \\to \\infty} \\frac{f(x)}{x} \\)", "\\( \\lim_{x \\to \\infty} f(x) \\)", "\\( \\lim_{x \\to \\infty} (f(x) - x) \\)"], correct: [1] },
+            { q: "Mulțimea primitivelor funcției \\( f(x) = e^x \\) este:", options: ["\\( \\frac{e^{x+1}}{x+1} + \\mathcal{C} \\)", "\\( e^x + \\mathcal{C} \\)", "\\( x \\cdot e^{x-1} + \\mathcal{C} \\)"], correct: [1] },
+            { q: "Formula de integrare prin părți pentru integrale definite este:", options: ["\\( \\int_a^b f'g \\, dx = fg|_a^b - \\int_a^b fg' \\, dx \\)", "\\( \\int_a^b f'g \\, dx = f'g|_a^b + \\int_a^b fg' \\, dx \\)", "\\( \\int_a^b f'g \\, dx = fg|_a^b \\cdot \\int_a^b fg' \\, dx \\)"], correct: [0] },
+            { q: "Integrala \\( \\int \\frac{1}{x^2 + a^2} dx \\) este egală cu:", options: ["\\( \\frac{1}{2a} \\ln \\left| \\frac{x-a}{x+a} \\right| + \\mathcal{C} \\)", "\\( \\frac{1}{a} \\operatorname{arctg} \\frac{x}{a} + \\mathcal{C} \\)", "\\( \\ln(x + \\sqrt{x^2+a^2}) + \\mathcal{C} \\)"], correct: [1] },
+            { q: "Aria suprafeței plane cuprinse între graficul funcției \\( f \\), axa \\( Ox \\) și dreptele \\( x=a, x=b \\) este:", options: ["\\( \\pi \\int_a^b f^2(x) dx \\)", "\\( \\int_a^b f'(x) dx \\)", "\\( \\int_a^b |f(x)| dx \\)"], correct: [2] }
+        ];
+
+        const optionLabels = ['a)', 'b)', 'c)'];
+
+        function App() {
+            const [step, setStep] = useState('auth'); 
+            const [name, setName] = useState('');
+            const [className, setClassName] = useState('');
+            const [errorMsg, setErrorMsg] = useState('');
+            const [adminPwd, setAdminPwd] = useState('');
+            
+            const [activeQuestions, setActiveQuestions] = useState([]);
+            const [currentQIndex, setCurrentQIndex] = useState(0);
+            const [answers, setAnswers] = useState({}); // Acum reține o singură valoare per întrebare
+            const [timeLeft, setTimeLeft] = useState(600); // 10 minute
+            const [score, setScore] = useState(0);
+            const [stats, setStats] = useState(null);
+            
+            const resultRef = useRef(null);
+
+            const stateRef = useRef({ name, className, answers, activeQuestions, timeLeft });
+            useEffect(() => {
+                stateRef.current = { name, className, answers, activeQuestions, timeLeft };
+            });
+
+            // Re-randare și aplicare MathJax de fiecare dată când DOM-ul componentelor se schimbă
+            useEffect(() => {
+                if (window.MathJax && window.MathJax.typesetPromise) {
+                    window.MathJax.typesetPromise().catch(err => console.error(err));
+                }
+            });
+
+            const normalizeText = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, "");
+
+            // Hook pentru Anti-cheat și Timer
+            useEffect(() => {
+                let timerId;
+                const handleVisibilityChange = () => {
+                    if (document.visibilityState === 'hidden' && step === 'quiz') {
+                        finishTest("Ai părăsit fereastra testului! Testul a fost încheiat automat.");
+                    }
+                };
+
+                if (step === 'quiz') {
+                    window.addEventListener('visibilitychange', handleVisibilityChange);
+                    
+                    timerId = setInterval(() => {
+                        setTimeLeft(prev => {
+                            if (prev <= 1) {
+                                clearInterval(timerId);
+                                finishTest("Timpul a expirat! Testul a fost trimis automat.");
+                                return 0;
+                            }
+                            return prev - 1;
+                        });
+                    }, 1000);
+                }
+
+                return () => {
+                    window.removeEventListener('visibilitychange', handleVisibilityChange);
+                    if (timerId) clearInterval(timerId);
+                };
+            }, [step]); 
+
+            const handleStart = () => {
+                if (!name.trim() || !className.trim()) {
+                    setErrorMsg("Vă rugăm să completați ambele câmpuri!");
+                    return;
+                }
+
+                const normName = normalizeText(name);
+                const allResults = JSON.parse(localStorage.getItem('eval_math_results') || '[]');
+
+                if (allResults.some(r => r.normName === normName)) {
+                    setErrorMsg("Acest elev a susținut deja testul! Puteți participa o singură dată.");
+                    return;
+                }
+
+                // Randomizare
+                const shuffled = [...quizQuestions].sort(() => Math.random() - 0.5);
+                setActiveQuestions(shuffled);
+                
+                setStep('quiz');
+                setErrorMsg('');
+            };
+
+            const selectOption = (qIndex, optionIndex) => {
+                setAnswers(prev => ({ ...prev, [qIndex]: optionIndex }));
+            };
+
+            const finishTest = (reason = "") => {
+                const { name, className, answers, activeQuestions, timeLeft } = stateRef.current;
+                
+                let totalScore = 0;
+                activeQuestions.forEach((q, index) => {
+                    if (answers[index] === q.correct[0]) {
+                        totalScore += 1;
+                    }
+                });
+
+                setScore(totalScore);
+                
+                const timeUsed = 600 - timeLeft;
+                const mins = Math.floor(timeUsed / 60);
+                const secs = timeUsed % 60;
+                const timeStr = `${mins} min ${secs} sec`;
+                const timeEnd = new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute:'2-digit' });
+                const dateEnd = new Date().toLocaleDateString('ro-RO');
+                
+                setStats({ timeStr, timeEnd, dateEnd, reason });
+                
+                const allResults = JSON.parse(localStorage.getItem('eval_math_results') || '[]');
+                allResults.push({
+                    name: name.trim(),
+                    normName: normalizeText(name),
+                    className: className.trim(),
+                    score: totalScore,
+                    timeStr,
+                    timeEnd,
+                    dateEnd,
+                    reason
+                });
+                localStorage.setItem('eval_math_results', JSON.stringify(allResults));
+                
+                setStep('result');
+            };
+
+            const handleAdminLogin = () => {
+                if (adminPwd === '0959') {
+                    setStep('admin_dashboard');
+                    setErrorMsg('');
+                    setAdminPwd('');
+                } else {
+                    setErrorMsg('Parolă incorectă!');
+                }
+            };
+
+            const getSortedResults = () => {
+                const allResults = JSON.parse(localStorage.getItem('eval_math_results') || '[]');
+                return allResults.sort((a, b) => {
+                    const classCmp = a.className.localeCompare(b.className, undefined, {numeric: true});
+                    if (classCmp !== 0) return classCmp;
+                    return a.name.localeCompare(b.name);
+                });
+            };
+
+            const exportResultJPG = async () => {
+                if (!window.html2canvas) {
+                    alert("Așteptați câteva secunde pentru încărcarea modulului.");
+                    return;
+                }
+                const element = resultRef.current;
+                if (element) {
+                    const canvas = await window.html2canvas(element, { scale: 2 });
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                    const link = document.createElement('a');
+                    link.download = `Rezultat_Math_${normalizeText(name)}.jpg`;
+                    link.href = dataUrl;
+                    link.click();
+                }
+            };
+
+            const exportAdminPDF = () => {
+                if (!window.html2pdf) {
+                    alert("Așteptați încărcarea modulului PDF.");
+                    return;
+                }
+                const element = document.getElementById('admin-table-container');
+                const opt = {
+                    margin:       10,
+                    filename:     'Rezultate_Bac_Matematica.pdf',
+                    image:        { type: 'jpeg', quality: 0.98 },
+                    html2canvas:  { scale: 2 },
+                    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' }
+                };
+                window.html2pdf().set(opt).from(element).save();
+            };
+
+            const clearResults = () => {
+                if(window.confirm('Ești sigur că vrei să ștergi toate rezultatele curente și să începi o nouă sesiune?')) {
+                    localStorage.removeItem('eval_math_results');
+                    setStep('auth');
+                }
+            };
+
+            const formatTime = (secs) => {
+                const m = Math.floor(secs / 60);
+                const s = secs % 60;
+                return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            };
+
+            return (
+                <div className="flex-grow flex justify-center p-4 select-none items-center">
+                    
+                    {/* AUTH ELEV */}
+                    {step === 'auth' && (
+                        <div className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100">
+                            <div className="bg-indigo-600 p-8 text-center text-white relative">
+                                <i className="fa-solid fa-graduation-cap text-6xl mb-4 opacity-90 mx-auto block"></i>
+                                <h1 className="text-2xl font-bold tracking-tight">Liceul Teoretic<br/>Solomon Halița</h1>
+                                <p className="mt-2 text-indigo-100 font-medium text-sm px-2">Teorie pentru examenul de bacalaureat la matematică</p>
+                            </div>
+                            
+                            <div className="p-6 space-y-5">
+                                <h2 className="text-xl font-bold text-center text-slate-700">Evaluare Tip Grilă</h2>
+                                
+                                {errorMsg && (
+                                    <div className="bg-red-50 text-red-600 p-4 rounded-xl flex items-start text-sm border border-red-100">
+                                        <i className="fa-solid fa-circle-exclamation w-5 h-5 mr-2 flex-shrink-0 mt-0.5"></i>
+                                        <p>{errorMsg}</p>
+                                    </div>
+                                )}
+
+                                <div className="bg-orange-50 text-orange-800 p-4 rounded-xl text-xs space-y-2 border border-orange-100 font-medium">
+                                    <p className="flex items-center"><i className="fa-solid fa-clock w-4 h-4 mr-2"></i> Timp limită: 10 minute</p>
+                                    <p className="flex items-center"><i className="fa-solid fa-circle-exclamation w-4 h-4 mr-2 text-orange-600"></i> Părăsirea ferestrei browser-ului va duce la încheierea automată!</p>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-semibold text-slate-600 mb-1">Nume și Prenume</label>
+                                    <div className="relative">
+                                        <i className="fa-solid fa-user absolute left-3.5 top-3.5 text-slate-400"></i>
+                                        <input 
+                                            type="text" 
+                                            value={name}
+                                            onChange={(e) => setName(e.target.value)}
+                                            className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all"
+                                            placeholder="ex: Popescu Ion"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-semibold text-slate-600 mb-1">Clasa</label>
+                                    <div className="relative">
+                                        <i className="fa-solid fa-graduation-cap absolute left-3.5 top-3.5 text-slate-400"></i>
+                                        <input 
+                                            type="text" 
+                                            value={className}
+                                            onChange={(e) => setClassName(e.target.value)}
+                                            className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all"
+                                            placeholder="ex: 12 A"
+                                        />
+                                    </div>
+                                </div>
+
+                                <button 
+                                    onClick={handleStart}
+                                    className="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-indigo-200 transition-all active:scale-[0.98] flex justify-center items-center"
+                                >
+                                    Start Test <i className="fa-solid fa-arrow-right ml-2"></i>
+                                </button>
+
+                                <div className="mt-6 pt-4 border-t border-slate-100 text-center">
+                                    <button 
+                                        onClick={() => {setStep('admin_login'); setErrorMsg('');}} 
+                                        className="text-xs text-slate-400 hover:text-indigo-600 font-semibold transition-colors flex items-center justify-center mx-auto"
+                                    >
+                                        <i className="fa-solid fa-shield-halved mr-1.5"></i> Panou Administrator
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* QUIZ (TEST MATEMATICĂ) */}
+                    {step === 'quiz' && activeQuestions.length > 0 && (
+                        <div className="w-full max-w-lg bg-white shadow-xl rounded-3xl flex flex-col overflow-hidden border border-slate-100 h-[650px] max-h-screen">
+                            
+                            <div className="bg-slate-50 p-4 border-b border-slate-200 flex justify-between items-center sticky top-0 z-10">
+                                <div className="flex flex-col">
+                                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Test Matematică</span>
+                                    <span className="font-bold text-indigo-700">Întrebarea {currentQIndex + 1} / {activeQuestions.length}</span>
+                                </div>
+                                <div className={`flex items-center font-bold px-3 py-1.5 rounded-lg ${timeLeft < 60 ? 'bg-red-100 text-red-600' : 'bg-indigo-100 text-indigo-700'}`}>
+                                    <i className="fa-solid fa-clock w-4 h-4 mr-1.5"></i>
+                                    {formatTime(timeLeft)}
+                                </div>
+                            </div>
+
+                            <div className="w-full bg-slate-100 h-1.5">
+                                <div 
+                                    className="bg-indigo-500 h-1.5 transition-all duration-300"
+                                    style={{ width: `${((currentQIndex + 1) / activeQuestions.length) * 100}%` }}
+                                ></div>
+                            </div>
+
+                            <div className="p-6 flex-grow overflow-y-auto">
+                                <h3 className="text-lg font-bold text-slate-800 mb-6 leading-relaxed">
+                                    <span dangerouslySetInnerHTML={{ __html: activeQuestions[currentQIndex].q }}></span>
+                                </h3>
+                                
+                                <div className="space-y-4">
+                                    {activeQuestions[currentQIndex].options.map((opt, idx) => {
+                                        const isSelected = answers[currentQIndex] === idx;
+                                        return (
+                                            <div 
+                                                key={idx}
+                                                onClick={() => selectOption(currentQIndex, idx)}
+                                                className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex items-center ${
+                                                    isSelected 
+                                                        ? 'border-indigo-500 bg-indigo-50 text-indigo-800' 
+                                                        : 'border-slate-100 bg-white hover:border-slate-200 text-slate-600 hover:bg-slate-50'
+                                                }`}
+                                            >
+                                                <div className={`w-8 h-8 rounded-full flex items-center justify-center mr-4 flex-shrink-0 transition-colors ${
+                                                    isSelected ? 'bg-indigo-500 text-white' : 'border-2 border-slate-300 font-bold text-slate-400'
+                                                }`}>
+                                                    {isSelected ? <i className="fa-solid fa-check text-sm"></i> : optionLabels[idx].replace(')', '')}
+                                                </div>
+                                                <span className="font-medium text-base leading-relaxed">
+                                                    <span dangerouslySetInnerHTML={{ __html: opt }}></span>
+                                                </span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div className="p-4 border-t border-slate-100 bg-white flex justify-between">
+                                <button 
+                                    onClick={() => setCurrentQIndex(prev => Math.max(0, prev - 1))}
+                                    disabled={currentQIndex === 0}
+                                    className={`flex items-center px-4 py-2.5 rounded-xl font-semibold transition-all ${
+                                        currentQIndex === 0 ? 'text-slate-300 bg-slate-50 cursor-not-allowed' : 'text-slate-600 bg-slate-100 hover:bg-slate-200'
+                                    }`}
+                                >
+                                    <i className="fa-solid fa-chevron-left mr-1.5"></i> Înapoi
+                                </button>
+                                
+                                {currentQIndex < activeQuestions.length - 1 ? (
+                                    <button 
+                                        onClick={() => setCurrentQIndex(prev => Math.min(activeQuestions.length - 1, prev + 1))}
+                                        className="flex items-center px-6 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-200 transition-all active:scale-[0.98]"
+                                    >
+                                        Următoarea <i className="fa-solid fa-chevron-right ml-1.5"></i>
+                                    </button>
+                                ) : (
+                                    <button 
+                                        onClick={() => finishTest()}
+                                        className="flex items-center px-6 py-2.5 rounded-xl font-bold text-white bg-green-500 hover:bg-green-600 shadow-md shadow-green-200 transition-all active:scale-[0.98]"
+                                    >
+                                        Finalizare <i className="fa-solid fa-check ml-1.5"></i>
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* REZULTAT ELEV (EXPORT JPG) */}
+                    {step === 'result' && (
+                        <div className="w-full max-w-md my-auto">
+                            {stats?.reason && (
+                                <div className="bg-red-100 text-red-700 p-4 rounded-xl font-semibold text-center mb-4 text-sm shadow-sm flex flex-col items-center">
+                                    <i className="fa-solid fa-circle-exclamation text-2xl mb-2"></i>
+                                    {stats.reason}
+                                </div>
+                            )}
+
+                            <div 
+                                ref={resultRef}
+                                className="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 p-8 text-center"
+                            >
+                                <div className="mb-6">
+                                    <h2 className="text-xl font-bold text-indigo-800 leading-tight">Liceul Teoretic<br/>Solomon Halița</h2>
+                                    <p className="text-slate-500 text-[10px] font-bold mt-1 uppercase tracking-widest">Rezultat Evaluare Matematică</p>
+                                </div>
+
+                                <div className="bg-slate-50 p-5 rounded-2xl mb-8 border border-slate-100">
+                                    <p className="text-sm text-slate-500 uppercase font-bold tracking-wider mb-1">Elev</p>
+                                    <h3 className="text-2xl font-bold text-slate-800 capitalize leading-tight">{name}</h3>
+                                    <p className="text-slate-500 font-medium mt-1">Clasa {className}</p>
+                                </div>
+
+                                <div className="mb-8 relative">
+                                    <svg className="w-32 h-32 mx-auto" viewBox="0 0 36 36">
+                                        <path
+                                            className="text-slate-100"
+                                            strokeWidth="3"
+                                            stroke="currentColor"
+                                            fill="none"
+                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                        />
+                                        <path
+                                            className="text-indigo-500"
+                                            strokeWidth="3"
+                                            strokeDasharray={`${(score / activeQuestions.length) * 100}, 100`}
+                                            strokeLinecap="round"
+                                            stroke="currentColor"
+                                            fill="none"
+                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                        />
+                                    </svg>
+                                    <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center">
+                                        <span className="text-3xl font-black text-slate-800">{score}</span>
+                                        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-0.5">Puncte</span>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4 text-left border-t border-slate-100 pt-6">
+                                    <div>
+                                        <p className="text-[10px] text-slate-400 font-bold uppercase mb-1">Timp Alocat</p>
+                                        <p className="font-semibold text-slate-700 flex items-center text-sm">
+                                            <i className="fa-solid fa-clock mr-1.5 text-indigo-500"></i> {stats?.timeStr}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] text-slate-400 font-bold uppercase mb-1">Ora finalizării</p>
+                                        <p className="font-semibold text-slate-700 flex items-center text-sm">
+                                            <i className="fa-solid fa-check mr-1.5 text-green-500"></i> {stats?.timeEnd}
+                                        </p>
+                                    </div>
+                                </div>
+                                
+                                <p className="text-[10px] text-slate-400 mt-6 tracking-wide font-medium">DATA SUSȚINERII: {stats?.dateEnd}</p>
+                            </div>
+
+                            <button 
+                                onClick={exportResultJPG}
+                                className="w-full mt-6 bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl shadow-lg transition-all active:scale-[0.98] flex justify-center items-center"
+                            >
+                                <i className="fa-solid fa-download mr-2"></i> Salvați rezultatul ca JPG
+                            </button>
+                        </div>
+                    )}
+
+                    {/* AUTENTIFICARE ADMINISTRATOR */}
+                    {step === 'admin_login' && (
+                        <div className="w-full max-w-sm my-auto bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 p-8">
+                            <div className="text-center mb-6">
+                                <div className="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                                    <i className="fa-solid fa-lock text-2xl"></i>
+                                </div>
+                                <h2 className="text-xl font-bold text-slate-800">Autentificare Administrator</h2>
+                            </div>
+                            
+                            {errorMsg && (
+                                <div className="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-sm flex items-center">
+                                    <i className="fa-solid fa-circle-exclamation mr-2"></i> {errorMsg}
+                                </div>
+                            )}
+
+                            <div className="mb-6">
+                                <label className="block text-sm font-semibold text-slate-600 mb-1">Parolă de acces</label>
+                                <input 
+                                    type="password" 
+                                    value={adminPwd} 
+                                    onChange={e => setAdminPwd(e.target.value)} 
+                                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all" 
+                                    placeholder="Introdu parola..." 
+                                />
+                            </div>
+                            
+                            <button 
+                                onClick={handleAdminLogin} 
+                                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-xl shadow-lg transition-all mb-3"
+                            >
+                                Conectare
+                            </button>
+                            
+                            <button 
+                                onClick={() => {setStep('auth'); setErrorMsg(''); setAdminPwd('');}} 
+                                className="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-3.5 rounded-xl transition-all"
+                            >
+                                Anulare
+                            </button>
+                        </div>
+                    )}
+
+                    {/* DASHBOARD ADMIN (Tabel & Export PDF) */}
+                    {step === 'admin_dashboard' && (
+                        <div className="w-full max-w-5xl my-10 bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 p-8">
+                            <div className="flex justify-between items-center mb-8">
+                                <div>
+                                    <h2 className="text-2xl font-bold text-slate-800 flex items-center">
+                                        <i className="fa-solid fa-users text-indigo-600 mr-3"></i> Rezultate Elevi (Sesiune curentă)
+                                    </h2>
+                                    <p className="text-sm text-slate-500 mt-1">Ordonare: Clasă, apoi alfabetic. (Valabile până la ștergerea lor manuală)</p>
+                                </div>
+                                <div className="flex space-x-3">
+                                    <button 
+                                        onClick={exportAdminPDF} 
+                                        className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md transition-colors flex items-center"
+                                    >
+                                        <i className="fa-solid fa-file-pdf mr-2"></i> Export PDF
+                                    </button>
+                                    <button 
+                                        onClick={() => setStep('auth')} 
+                                        className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold text-slate-600 transition-colors"
+                                    >
+                                        Ieșire Cont
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="admin-table-container" className="overflow-x-auto rounded-xl border border-slate-200 mb-6 bg-white p-2">
+                                <h3 className="text-center font-bold text-xl my-4 text-slate-800 hidden print:block" style={{display: 'none'}}>Rezultate Evaluare Bacalaureat Matematică</h3>
+                                <table className="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                                            <th className="p-4 border-b font-bold w-1/4">Nume</th>
+                                            <th className="p-4 border-b font-bold w-[10%]">Clasa</th>
+                                            <th className="p-4 border-b font-bold w-[15%]">Punctaj</th>
+                                            <th className="p-4 border-b font-bold w-[15%]">Timp Efectuat</th>
+                                            <th className="p-4 border-b font-bold w-[15%]">Data / Ora</th>
+                                            <th className="p-4 border-b font-bold w-[20%]">Observații</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {getSortedResults().map((res, i) => (
+                                            <tr key={i} className="border-b last:border-0 hover:bg-slate-50 transition-colors">
+                                                <td className="p-4 font-semibold text-slate-700 capitalize">{res.name}</td>
+                                                <td className="p-4 text-slate-600 font-medium whitespace-nowrap">{res.className}</td>
+                                                <td className="p-4 font-bold text-indigo-600">{res.score} / {quizQuestions.length}</td>
+                                                <td className="p-4 text-slate-600 text-sm">{res.timeStr}</td>
+                                                <td className="p-4 text-slate-500 text-xs">
+                                                    <div className="font-semibold text-slate-700">{res.dateEnd}</div>
+                                                    <div>{res.timeEnd}</div>
+                                                </td>
+                                                <td className="p-4 text-xs text-red-500 font-medium">
+                                                    {res.reason ? <span className="bg-red-50 px-2 py-1 rounded">{res.reason}</span> : '-'}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        {getSortedResults().length === 0 && (
+                                            <tr>
+                                                <td colSpan="6" className="p-12 text-center text-slate-400">
+                                                    <i className="fa-solid fa-table text-4xl mb-3 opacity-50 block"></i>
+                                                    Niciun rezultat înregistrat încă.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <button 
+                                onClick={clearResults} 
+                                className="w-full py-4 border-2 border-red-200 text-red-500 hover:bg-red-50 hover:border-red-300 rounded-xl font-bold transition-colors flex items-center justify-center"
+                            >
+                                <i className="fa-solid fa-trash-can mr-2"></i> Șterge rezultatele (Finalizare Sesiune)
+                            </button>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
